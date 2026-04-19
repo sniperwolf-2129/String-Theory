@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>String Theory — Hand Game</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;800&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --panel: #12121a;
+    --string: #e8ff6e;
+    --string2: #ff6eb4;
+    --accent: #6effda;
+    --glow: rgba(232, 255, 110, 0.4);
+    --text: #f0f0e8;
+    --muted: #555566;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #title {
+    position: absolute;
+    top: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(1.2rem, 3vw, 2rem);
+    letter-spacing: 0.15em;
+    color: var(--string);
+    text-shadow: 0 0 30px var(--glow), 0 0 60px var(--glow);
+    z-index: 10;
+    white-space: nowrap;
+  }
+
+  #subtitle {
+    position: absolute;
+    top: 70px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    z-index: 10;
+    white-space: nowrap;
+  }
+
+  #container {
+    position: relative;
+    width: min(95vw, 1200px);
+    height: min(85vh, 720px);
+    border: 1px solid #1e1e2e;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 0 80px rgba(232, 255, 110, 0.05), inset 0 0 40px rgba(0,0,0,0.8);
+  }
+
+  #webcam {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+    opacity: 1;
+    filter: none;
+  }
+
+  #canvas {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  #status {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.65rem;
+    letter-spacing: 0.25em;
+    color: var(--muted);
+    z-index: 10;
+    transition: color 0.3s;
+  }
+
+  #status.active { color: var(--accent); }
+
+  #overlay {
+    position: absolute;
+    inset: 0;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    gap: 24px;
+    transition: opacity 0.8s ease;
+  }
+
+  #overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  #overlay h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(1.5rem, 4vw, 2.5rem);
+    color: var(--string);
+    text-align: center;
+    text-shadow: 0 0 40px var(--glow);
+  }
+
+  #overlay p {
+    color: var(--muted);
+    font-size: 0.75rem;
+    letter-spacing: 0.2em;
+    text-align: center;
+    max-width: 400px;
+    line-height: 2;
+  }
+
+  #startBtn {
+    background: transparent;
+    border: 1px solid var(--string);
+    color: var(--string);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.8rem;
+    letter-spacing: 0.3em;
+    padding: 14px 40px;
+    cursor: pointer;
+    transition: all 0.3s;
+    text-transform: uppercase;
+    box-shadow: 0 0 20px rgba(232, 255, 110, 0.2);
+  }
+
+  #startBtn:hover {
+    background: var(--string);
+    color: var(--bg);
+    box-shadow: 0 0 40px var(--glow);
+  }
+
+  .hint {
+    position: absolute;
+    bottom: 50px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 32px;
+    z-index: 10;
+  }
+
+  .hint-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.6rem;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+  }
+
+  .hint-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+
+  #score-display {
+    position: absolute;
+    top: 24px;
+    right: 24px;
+    z-index: 10;
+    text-align: right;
+  }
+
+  #score-display .label {
+    font-size: 0.55rem;
+    color: var(--muted);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+  }
+
+  #score-display .value {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.8rem;
+    color: var(--accent);
+    line-height: 1;
+  }
+</style>
+</head>
+<body>
+
+<div id="title">STRING THEORY</div>
+<div id="subtitle">hand-tracking elastic simulator</div>
+
+<div id="container">
+  <video id="webcam" autoplay muted playsinline></video>
+  <canvas id="canvas"></canvas>
+
+  <div id="overlay">
+    <h2>PLAY WITH YOUR HANDS</h2>
+    <p>USE YOUR FINGERS LIKE ELASTIC BANDS<br>STRETCH · PLUCK · WEAVE</p>
+    <button id="startBtn">ACTIVATE CAMERA</button>
+  </div>
+
+  <div id="score-display">
+    <div class="label">TENSION</div>
+    <div class="value" id="tensionVal">0</div>
+  </div>
+
+  <div class="hint">
+    <div class="hint-item"><div class="hint-dot" style="background:var(--string)"></div>LEFT HAND</div>
+    <div class="hint-item"><div class="hint-dot" style="background:var(--string2)"></div>RIGHT HAND</div>
+    <div class="hint-item"><div class="hint-dot" style="background:var(--accent)"></div>STRETCH ZONE</div>
+  </div>
+</div>
+
+<div id="status">WAITING FOR CAMERA...</div>
+
+<!-- MediaPipe Hands -->
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+<script>
+const video = document.getElementById('webcam');
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const overlay = document.getElementById('overlay');
+const statusEl = document.getElementById('status');
+const tensionVal = document.getElementById('tensionVal');
+const startBtn = document.getElementById('startBtn');
+
+let handResults = null;
+let strings = [];
+let particles = [];
+let frame = 0;
+
+// String physics
+class StringSegment {
+  constructor(x1, y1, x2, y2, color, thickness) {
+    this.ax = x1; this.ay = y1;
+    this.bx = x2; this.by = y2;
+    this.color = color;
+    this.thickness = thickness;
+    this.restLength = Math.hypot(x2-x1, y2-y1);
+    this.age = 0;
+    this.tension = 0;
+    // Wobble physics
+    this.wobblePoints = [];
+    this.initWobble();
+  }
+
+  initWobble() {
+    const n = 12;
+    this.wobblePoints = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      this.wobblePoints.push({
+        t,
+        offsetX: 0,
+        offsetY: 0,
+        velX: (Math.random()-0.5)*2,
+        velY: (Math.random()-0.5)*2
+      });
+    }
+  }
+
+  update(ax, ay, bx, by) {
+    this.ax = ax; this.ay = ay;
+    this.bx = bx; this.by = by;
+    this.age++;
+
+    const dist = Math.hypot(bx-ax, by-ay);
+    this.tension = Math.max(0, (dist - this.restLength) / (this.restLength + 1));
+
+    // Update perpendicular wobble
+    const dx = bx - ax, dy = by - ay;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len; // normal
+
+    const stretch = dist / (this.restLength + 1);
+    const stiffness = Math.max(0.2, 1 - stretch * 0.5);
+    const damping = 0.85;
+    const springForce = 2.5 * stiffness;
+
+    for (let p of this.wobblePoints) {
+      if (p.t === 0 || p.t === 1) { p.offsetX = 0; p.offsetY = 0; continue; }
+      // Sine-based envelope so ends are pinned
+      const envelope = Math.sin(p.t * Math.PI);
+      // Spring back to zero + damping
+      p.velX += -p.offsetX * springForce + (Math.random()-0.5) * 0.3;
+      p.velY += -p.offsetY * springForce + (Math.random()-0.5) * 0.3;
+      p.velX *= damping;
+      p.velY *= damping;
+      p.offsetX += p.velX * envelope;
+      p.offsetY += p.velY * envelope;
+    }
+  }
+
+  pluck(strength) {
+    for (let p of this.wobblePoints) {
+      if (p.t === 0 || p.t === 1) continue;
+      const envelope = Math.sin(p.t * Math.PI);
+      p.velX += (Math.random()-0.5) * strength * envelope * 8;
+      p.velY += (Math.random()-0.5) * strength * envelope * 8;
+    }
+  }
+
+  draw() {
+    const dx = this.bx - this.ax, dy = this.by - this.ay;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+
+    // Build curve points
+    const pts = this.wobblePoints.map(p => {
+      const bx = this.ax + p.t * dx;
+      const by = this.ay + p.t * dy;
+      return [bx + p.offsetX * nx, by + p.offsetY * ny];
+    });
+
+    // Glow pass
+    const glowColor = this.color.replace('1)', `${0.15 + this.tension * 0.2})`);
+    ctx.save();
+    ctx.strokeStyle = glowColor;
+    ctx.lineWidth = this.thickness * 4;
+    ctx.filter = 'blur(6px)';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mx = (pts[i][0] + pts[i+1][0]) / 2;
+      const my = (pts[i][1] + pts[i+1][1]) / 2;
+      ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
+    }
+    ctx.lineTo(pts[pts.length-1][0], pts[pts.length-1][1]);
+    ctx.stroke();
+    ctx.restore();
+
+    // Main line
+    const t = this.tension;
+    const alpha = Math.min(1, 0.7 + t * 0.4);
+    ctx.save();
+    ctx.strokeStyle = this.color.replace('1)', `${alpha})`);
+    ctx.lineWidth = Math.max(1, this.thickness - t * 0.5);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mx = (pts[i][0] + pts[i+1][0]) / 2;
+      const my = (pts[i][1] + pts[i+1][1]) / 2;
+      ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
+    }
+    ctx.lineTo(pts[pts.length-1][0], pts[pts.length-1][1]);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+// Particles
+class Particle {
+  constructor(x, y, color) {
+    this.x = x; this.y = y;
+    this.vx = (Math.random()-0.5)*6;
+    this.vy = (Math.random()-0.5)*6 - 2;
+    this.life = 1;
+    this.decay = 0.04 + Math.random()*0.04;
+    this.r = 2 + Math.random()*3;
+    this.color = color;
+  }
+  update() {
+    this.x += this.vx;
+    this.y += this.vy;
+    this.vy += 0.1;
+    this.life -= this.decay;
+  }
+  draw() {
+    ctx.save();
+    ctx.globalAlpha = this.life;
+    ctx.fillStyle = this.color;
+    ctx.shadowBlur = 8;
+    ctx.shadowColor = this.color;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.r, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+// Landmark indices for string anchors
+const FINGER_TIPS = [4, 8, 12, 16, 20];   // thumb, index, middle, ring, pinky
+const FINGER_MID  = [3, 7, 11, 15, 19];
+
+function getLandmarkPos(lm, canvasW, canvasH) {
+  // Mirror x because we mirror video
+  return { x: (1 - lm.x) * canvasW, y: lm.y * canvasH };
+}
+
+let stringDefs = null;
+
+function buildStrings(results, w, h) {
+  if (!results || !results.multiHandLandmarks) return;
+  const hands = results.multiHandLandmarks;
+  if (hands.length < 1) { strings = []; return; }
+
+  const newStrings = [];
+
+  // Per-hand internal strings (finger-to-finger)
+  for (let hi = 0; hi < hands.length; hi++) {
+    const lms = hands[hi];
+    const color = hi === 0 ? 'rgba(232,255,110,' : 'rgba(255,110,180,';
+    const wrist = getLandmarkPos(lms[0], w, h);
+
+    // Strings from wrist to each fingertip
+    for (let fi = 0; fi < FINGER_TIPS.length; fi++) {
+      const tip = getLandmarkPos(lms[FINGER_TIPS[fi]], w, h);
+      const key = `h${hi}_w_f${fi}`;
+      let existing = strings.find(s => s.key === key);
+      if (!existing) {
+        existing = new StringSegment(wrist.x, wrist.y, tip.x, tip.y, color + '1)', 2.5);
+        existing.key = key;
+      }
+      existing.update(wrist.x, wrist.y, tip.x, tip.y);
+      newStrings.push(existing);
+    }
+
+    // Adjacent fingertip connections
+    for (let fi = 0; fi < FINGER_TIPS.length - 1; fi++) {
+      const a = getLandmarkPos(lms[FINGER_TIPS[fi]], w, h);
+      const b = getLandmarkPos(lms[FINGER_TIPS[fi+1]], w, h);
+      const key = `h${hi}_ff${fi}`;
+      let existing = strings.find(s => s.key === key);
+      if (!existing) {
+        existing = new StringSegment(a.x, a.y, b.x, b.y, color + '1)', 1.8);
+        existing.key = key;
+      }
+      existing.update(a.x, a.y, b.x, b.y);
+      newStrings.push(existing);
+    }
+  }
+
+  // Cross-hand strings (when 2 hands present) — elastic band effect
+  if (hands.length >= 2) {
+    const h0 = hands[0], h1 = hands[1];
+    const pairs = [
+      [FINGER_TIPS[0], FINGER_TIPS[0], 'rgba(110,255,218,', 3],  // thumb-thumb
+      [FINGER_TIPS[1], FINGER_TIPS[1], 'rgba(110,255,218,', 2.5], // index-index
+      [FINGER_TIPS[2], FINGER_TIPS[2], 'rgba(180,110,255,', 2.2], // middle-middle
+      [FINGER_TIPS[3], FINGER_TIPS[3], 'rgba(255,180,110,', 2],   // ring-ring
+      [FINGER_TIPS[4], FINGER_TIPS[4], 'rgba(110,200,255,', 1.8], // pinky-pinky
+    ];
+
+    for (let [i0, i1, color, thickness] of pairs) {
+      const a = getLandmarkPos(h0[i0], w, h);
+      const b = getLandmarkPos(h1[i1], w, h);
+      const key = `cross_${i0}_${i1}`;
+      let existing = strings.find(s => s.key === key);
+      if (!existing) {
+        existing = new StringSegment(a.x, a.y, b.x, b.y, color + '1)', thickness);
+        existing.key = key;
+      }
+      const oldTension = existing.tension;
+      existing.update(a.x, a.y, b.x, b.y);
+      // Pluck effect on high tension change
+      const deltaTension = existing.tension - oldTension;
+      if (deltaTension > 0.15) {
+        existing.pluck(deltaTension * 10);
+        for (let k = 0; k < 4; k++) {
+          const mx = (a.x + b.x)/2 + (Math.random()-0.5)*30;
+          const my = (a.y + b.y)/2 + (Math.random()-0.5)*30;
+          particles.push(new Particle(mx, my, color + '1)'));
+        }
+      }
+      newStrings.push(existing);
+    }
+  }
+
+  strings = newStrings;
+}
+
+let totalTension = 0;
+
+function drawScene() {
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  // Subtle grid
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.02)';
+  ctx.lineWidth = 1;
+  const gs = 60;
+  for (let x = 0; x < w; x += gs) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
+  for (let y = 0; y < h; y += gs) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+  ctx.restore();
+
+  // Draw strings
+  totalTension = 0;
+  for (let s of strings) {
+    s.draw();
+    totalTension += s.tension;
+  }
+
+  // Draw anchor dots at fingertips
+  if (handResults && handResults.multiHandLandmarks) {
+    for (let hi = 0; hi < handResults.multiHandLandmarks.length; hi++) {
+      const lms = handResults.multiHandLandmarks[hi];
+      const color = hi === 0 ? '#e8ff6e' : '#ff6eb4';
+      for (let fi of FINGER_TIPS) {
+        const p = getLandmarkPos(lms[fi], w, h);
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 5, 0, Math.PI*2);
+        ctx.fill();
+        ctx.restore();
+      }
+      // Wrist dot
+      const wrist = getLandmarkPos(lms[0], w, h);
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.5;
+      ctx.beginPath();
+      ctx.arc(wrist.x, wrist.y, 4, 0, Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // Particles
+  particles = particles.filter(p => p.life > 0);
+  for (let p of particles) { p.update(); p.draw(); }
+
+  // Tension display
+  const t = Math.round(totalTension * 100);
+  tensionVal.textContent = t;
+  tensionVal.style.color = t > 200 ? '#ff6eb4' : t > 80 ? '#e8ff6e' : '#6effda';
+
+  frame++;
+  requestAnimationFrame(drawScene);
+}
+
+// Resize canvas
+function resizeCanvas() {
+  const container = document.getElementById('container');
+  canvas.width = container.clientWidth;
+  canvas.height = container.clientHeight;
+}
+
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// MediaPipe Hands setup
+let handsDetector = null;
+
+function initHands() {
+  handsDetector = new Hands({
+    locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`
+  });
+
+  handsDetector.setOptions({
+    maxNumHands: 2,
+    modelComplexity: 1,
+    minDetectionConfidence: 0.7,
+    minTrackingConfidence: 0.6
+  });
+
+  handsDetector.onResults(results => {
+    handResults = results;
+    const w = canvas.width, h = canvas.height;
+    buildStrings(results, w, h);
+
+    const count = results.multiHandLandmarks ? results.multiHandLandmarks.length : 0;
+    statusEl.textContent = count === 0 ? 'SHOW YOUR HANDS' : count === 1 ? 'ONE HAND DETECTED — ADD ANOTHER' : 'TWO HANDS — STRETCH THE STRINGS!';
+    statusEl.className = count > 0 ? 'active' : '';
+  });
+}
+
+startBtn.addEventListener('click', async () => {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720, facingMode: 'user' } });
+    video.srcObject = stream;
+
+    initHands();
+
+    const camera = new Camera(video, {
+      onFrame: async () => {
+        if (handsDetector) await handsDetector.send({ image: video });
+      },
+      width: 1280,
+      height: 720
+    });
+    camera.start();
+
+    overlay.classList.add('hidden');
+    statusEl.textContent = 'SHOW YOUR HANDS';
+    drawScene();
+  } catch(e) {
+    statusEl.textContent = 'CAMERA ACCESS DENIED';
+    console.error(e);
+  }
+});
+
+// Start draw loop with idle animation
+drawScene();
+
+// Idle animation (before camera)
+function idleLoop() {
+  if (handResults) return;
+  const w = canvas.width, h = canvas.height;
+  const t = Date.now() / 1000;
+  const cx = w/2, cy = h/2;
+
+  // Fake idle strings
+  const pts = 6;
+  ctx.clearRect(0,0,w,h);
+
+  // Grid
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.02)';
+  ctx.lineWidth = 1;
+  const gs = 60;
+  for (let x = 0; x < w; x += gs) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
+  for (let y = 0; y < h; y += gs) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+  ctx.restore();
+
+  const colors = ['rgba(232,255,110,', 'rgba(255,110,180,', 'rgba(110,255,218,'];
+  for (let i = 0; i < 5; i++) {
+    const angle = (i / 5) * Math.PI * 2 + t * 0.3;
+    const r = Math.min(w,h) * 0.22;
+    const ax = cx + Math.cos(angle) * r;
+    const ay = cy + Math.sin(angle) * r;
+    const bx = cx + Math.cos(angle + Math.PI) * r;
+    const by = cy + Math.sin(angle + Math.PI) * r;
+    const c = colors[i % colors.length];
+    const wobble = Math.sin(t * 2 + i) * 30;
+
+    ctx.save();
+    ctx.strokeStyle = c + '0.5)';
+    ctx.lineWidth = 2;
+    ctx.shadowBlur = 12;
+    ctx.shadowColor = c + '0.8)';
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.quadraticCurveTo(cx + wobble, cy + wobble, bx, by);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  requestAnimationFrame(idleLoop);
+}
+idleLoop();
+</script>
+</body>
+</html>
